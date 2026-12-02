@@ -120,3 +120,35 @@ func TestEnsureLoadBalancerDeleted_404TreatedAsSuccess(t *testing.T) {
 		t.Errorf("unexpected error %v", err)
 	}
 }
+
+func TestEnsureLoadBalancer_NoAddressYetIsARetryableError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(api.LoadBalancer{ID: "lb-9", Status: "provisioning", ServiceUID: "uid-9"})
+	}))
+	defer srv.Close()
+	client := &api.Client{BaseURL: srv.URL, ClusterID: "cid-1", Token: api.NewFakeTokenLoader("t"), HTTPClient: http.DefaultClient}
+	lb := newLoadBalancer(client)
+	svc := makeService("uid-9", map[string]string{})
+	if _, err := lb.EnsureLoadBalancer(context.TODO(), "c", svc, []*corev1.Node{}); err == nil {
+		t.Fatal("expected an error while the load balancer has no address")
+	}
+}
+
+func TestEnsureLoadBalancer_ExistingReportsAnswerOfUpdate(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == "GET" {
+			json.NewEncoder(w).Encode(api.LoadBalancer{ID: "lb-8", Status: "provisioning", ServiceUID: "uid-8"})
+			return
+		}
+		ip := "172.20.2.101"
+		json.NewEncoder(w).Encode(api.LoadBalancer{ID: "lb-8", Status: "running", ServiceUID: "uid-8", PublicIP: &ip})
+	}))
+	defer srv.Close()
+	client := &api.Client{BaseURL: srv.URL, ClusterID: "cid-1", Token: api.NewFakeTokenLoader("t"), HTTPClient: http.DefaultClient}
+	st, err := newLoadBalancer(client).EnsureLoadBalancer(context.TODO(), "c", makeService("uid-8", map[string]string{}), []*corev1.Node{})
+	if err != nil || len(st.Ingress) != 1 || st.Ingress[0].IP != "172.20.2.101" {
+		t.Fatalf("expected the private address from the update answer, got %+v err=%v", st, err)
+	}
+}

@@ -121,6 +121,10 @@ spec:
 the original TLS bytes if any. Use `http` whenever the LB itself
 terminates TLS or you want HTTP-aware health checks.
 
+### Placement and status
+
+A public load balancer is deployed on a public subnet of the cluster VPC (`public: "true"`, the default). With no public subnet an explicit `public: "true"` is rejected (`no_public_subnet`). `plan`, `public`, `internal`, `vpc-only` and `public-ip` cannot change after creation (`annotation_immutable`). `status.loadBalancer.ingress` carries the load balancer's address, public or VPC; while it has no address, EnsureLoadBalancer returns a retryable error instead of an empty status. Node `instance-type` and `region` values are sanitised to valid label values.
+
 ### Other annotations (already supported by `annotationBool` / `annotationCsv` helpers but not yet plumbed end-to-end)
 
 | Annotation                       | Effect                                      |

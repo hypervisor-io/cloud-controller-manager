@@ -3,6 +3,7 @@ package hypervisor
 import (
 	"os"
 	"regexp"
+	"strings"
 )
 
 const (
@@ -47,4 +48,23 @@ func AnnotationGet(annotations map[string]string, key string) (string, bool) {
 	}
 	v, ok := annotations[AnnotationPrefix+key]
 	return v, ok
+}
+
+var labelInvalid = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// LabelValue turns a name into a valid Kubernetes label value: at most 63
+// characters of [A-Za-z0-9._-], starting and ending with an alphanumeric. A plan
+// name with a space made the node's instance-type label invalid, so the node
+// kept the uninitialized taint. Master sends a sanitised name already; this is
+// the second line of defence for older masters.
+func LabelValue(s string) string {
+	v := labelInvalid.ReplaceAllString(strings.TrimSpace(s), "-")
+	if len(v) > 63 {
+		v = v[:63]
+	}
+	v = strings.Trim(v, "-_.")
+	if v == "" {
+		return "unknown"
+	}
+	return v
 }

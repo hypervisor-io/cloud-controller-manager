@@ -51,8 +51,8 @@ func (i *instances) InstanceMetadata(_ context.Context, node *corev1.Node) (*clo
 	}
 	return &cloudprovider.InstanceMetadata{
 		ProviderID:    md.ProviderID,
-		InstanceType:  md.InstanceType,
+		InstanceType:  LabelValue(md.InstanceType),
 		NodeAddresses: addrs,
-		Region:        md.Region,
+		Region:        LabelValue(md.Region),
 	}, nil
 }

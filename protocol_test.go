@@ -1,6 +1,9 @@
 package hypervisor
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseProviderID(t *testing.T) {
 	cases := []struct {
@@ -37,5 +40,22 @@ func TestAnnotationGet(t *testing.T) {
 	}
 	if v, _ := AnnotationGet(a, "missing"); v != "" {
 		t.Errorf("expected empty string for missing key, got %q", v)
+	}
+}
+
+func TestLabelValue(t *testing.T) {
+	cases := map[string]string{
+		"Small 2 GB":                    "Small-2-GB",
+		"  -edge plan-  ":               "edge-plan",
+		"LB-10M":                        "LB-10M",
+		"":                              "unknown",
+		"!!!":                           "unknown",
+		strings.Repeat("a", 80):         strings.Repeat("a", 63),
+		"a b" + strings.Repeat("c", 70): "a-b" + strings.Repeat("c", 60),
+	}
+	for in, want := range cases {
+		if got := LabelValue(in); got != want {
+			t.Errorf("LabelValue(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
